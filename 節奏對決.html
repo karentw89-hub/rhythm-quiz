@@ -1,0 +1,1131 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>節奏對決</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Noto+Music&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* Layout: 左隊 | 中央譜架（題目 + 預備拍 + 控制） | 右隊；窄螢幕時譜架在上、兩隊並排在下 */
+:root {
+  --bg: #E7EBF1;
+  --surface: #F6F7FA;
+  --line: #C8CFDB;
+  --fg: #1A1F2C;
+  --muted: #5A6377;
+  --a: #E0532D;
+  --a-soft: #F7DCD2;
+  --a-ink: #8A2A12;
+  --b: #2A62D6;
+  --b-soft: #D6E2F8;
+  --b-ink: #163A86;
+  --paper: #FFFDF8;
+  --paper-line: #E6E0D2;
+  --ink: #1A1C22;
+  --ok: #1E8549;
+  --bad: #BE3328;
+  --display: "Bricolage Grotesque", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --body: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10131A; --surface: #1A1F29; --line: #2E3546; --fg: #E8EBF2; --muted: #9AA3B6;
+    --a: #FF6A44; --a-soft: #3A1E17; --a-ink: #FFB8A3;
+    --b: #5E8DFF; --b-soft: #172440; --b-ink: #B3C8FF;
+    --paper: #F4F1E8; --paper-line: #D9D3C4; --ink: #1A1C22;
+    --ok: #3CC47A; --bad: #FF6E61;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10131A; --surface: #1A1F29; --line: #2E3546; --fg: #E8EBF2; --muted: #9AA3B6;
+  --a: #FF6A44; --a-soft: #3A1E17; --a-ink: #FFB8A3;
+  --b: #5E8DFF; --b-soft: #172440; --b-ink: #B3C8FF;
+  --paper: #F4F1E8; --paper-line: #D9D3C4; --ink: #1A1C22;
+  --ok: #3CC47A; --bad: #FF6E61;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
+
+.app {
+  min-height: 100%;
+  display: flex; flex-direction: column; gap: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 16px;
+}
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 26px; letter-spacing: .02em; }
+.brand h1 .x { color: var(--muted); font-weight: 600; margin: 0 .15em; }
+.brand h1 .ta { color: var(--a); } .brand h1 .tb { color: var(--b); }
+.brand p { margin: 0; color: var(--muted); font-size: 13px; }
+.top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 10px;
+  padding: 8px 14px; cursor: pointer; font-weight: 500; display: inline-flex; align-items: center; gap: 6px;
+  transition: background .12s, transform .08s;
+}
+.btn:hover { background: var(--bg); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.btn.primary:hover { opacity: .9; }
+.btn.big { padding: 12px 22px; font-size: 17px; }
+.btn.warn { color: var(--bad); border-color: var(--bad); }
+.btn kbd { font-family: var(--display); font-size: 11px; opacity: .65; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+
+.arena {
+  flex: 1; min-height: 0;
+  display: grid; gap: 14px;
+  grid-template-columns: minmax(190px, 1fr) minmax(0, 2.4fr) minmax(190px, 1fr);
+  grid-template-areas: "a c b";
+}
+.team { grid-area: a; }
+.team[data-team="B"] { grid-area: b; }
+.center { grid-area: c; min-width: 0; }
+
+/* ---------- team panels ---------- */
+.team {
+  --tc: var(--a); --ts: var(--a-soft); --ti: var(--a-ink);
+  background: var(--ts); border-radius: var(--radius);
+  display: flex; flex-direction: column; gap: 12px; padding: 14px; min-width: 0;
+}
+.team[data-team="B"] { --tc: var(--b); --ts: var(--b-soft); --ti: var(--b-ink); }
+.team-name {
+  width: 100%; border: 0; background: transparent; color: var(--ti);
+  font-family: var(--body); font-weight: 900; font-size: 22px; text-align: center;
+  border-bottom: 2px dashed transparent; padding: 2px 4px;
+}
+.team-name:hover, .team-name:focus { border-bottom-color: var(--tc); outline: none; }
+.score-wrap { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.score {
+  font-family: var(--display); font-weight: 800; font-size: clamp(56px, 7vw, 92px); line-height: 1;
+  color: var(--tc); font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: center;
+}
+.score.pop { animation: pop .5s ease; }
+@keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.adj {
+  width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--tc); background: transparent;
+  color: var(--ti); font-size: 20px; line-height: 1; cursor: pointer; opacity: .7;
+}
+.adj:hover { opacity: 1; }
+.score-label { text-align: center; color: var(--ti); font-size: 12px; letter-spacing: .2em; margin-top: -6px; opacity: .8; }
+
+.result {
+  min-height: 64px; border-radius: 10px; background: var(--surface);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 8px; gap: 2px; border: 1px solid transparent;
+}
+.result b { font-size: 20px; font-weight: 900; }
+.result span { font-size: 13px; color: var(--muted); }
+.result.wait b { font-size: 14px; font-weight: 500; color: var(--muted); }
+.result.ok { border-color: var(--ok); } .result.ok b { color: var(--ok); }
+.result.bad { border-color: var(--bad); } .result.bad b { color: var(--bad); }
+
+.pad {
+  flex: 1; min-height: 170px; border: 0; border-radius: 22px; cursor: pointer;
+  background: var(--tc); color: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  user-select: none; -webkit-user-select: none; touch-action: none; -webkit-tap-highlight-color: transparent;
+  box-shadow: inset 0 -8px 0 rgba(0,0,0,.18);
+  transition: transform .06s, box-shadow .06s, filter .06s;
+  position: relative; overflow: hidden;
+}
+.pad-word { font-family: var(--display); font-weight: 800; font-size: clamp(36px, 4.4vw, 60px); letter-spacing: .06em; }
+.pad-key { font-size: 13px; opacity: .85; }
+.pad-live { font-family: var(--display); font-weight: 800; font-size: 28px; min-height: 1em; font-variant-numeric: tabular-nums; }
+.pad.hit { transform: translateY(4px) scale(.985); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); filter: brightness(1.12); }
+.pad .ripple {
+  position: absolute; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.45);
+  transform: translate(-50%, -50%) scale(0); animation: ripple .45s ease-out forwards; pointer-events: none;
+}
+@keyframes ripple { to { transform: translate(-50%, -50%) scale(9); opacity: 0; } }
+.team .early { text-align: center; font-size: 13px; font-weight: 700; color: var(--ti); min-height: 1.2em; margin-top: -6px; }
+
+/* ---------- center ---------- */
+.center { display: flex; flex-direction: column; gap: 12px; }
+.sheet {
+  background: var(--paper); color: var(--ink); border-radius: var(--radius);
+  border: 1px solid var(--paper-line); padding: 10px 14px 6px;
+  box-shadow: 0 1px 0 var(--paper-line), 0 10px 24px -18px rgba(20,25,40,.5);
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; color: #6B6556; font-size: 13px; }
+.sheet-head .qno { font-family: var(--display); font-weight: 700; color: var(--ink); font-size: 15px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--paper-line); border-radius: 999px; padding: 1px 9px; background: #fff; color: #4A4538; font-variant-numeric: tabular-nums; }
+#scoreSvg { display: block; width: 100%; height: auto; max-height: 46vh; color: var(--ink); }
+#scoreSvg .hollow { fill: var(--paper); }
+.mus { font-family: "Noto Music", serif; fill: currentColor; }
+#scoreSvg .beatnum { font: 600 12px var(--display); fill: #A39C8A; text-anchor: middle; }
+#scoreSvg .beatnum.acc { fill: #5F584A; font-weight: 800; }
+#scoreSvg .tsig { font: 800 25px Georgia, "Times New Roman", serif; text-anchor: middle; fill: currentColor; }
+#scoreSvg .tup { font: italic 700 14px Georgia, serif; text-anchor: middle; fill: currentColor; }
+#scoreSvg .ph { transition: transform .1s ease-out; }
+#scoreSvg .ph circle { fill: var(--bad); transform-box: fill-box; transform-origin: center; }
+#scoreSvg .ph circle.beat { animation: beatpop .25s ease-out; }
+@keyframes beatpop { from { transform: scale(1.7); } to { transform: scale(1); } }
+#scoreSvg .tapA { fill: var(--a); } #scoreSvg .tapB { fill: var(--b); }
+#scoreSvg .lane { font: 700 10px var(--body); }
+.legend { display: flex; gap: 14px; justify-content: center; font-size: 12px; color: #6B6556; padding-block: 2px 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+.stage {
+  background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line);
+  flex: 1; min-height: 170px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 14px; text-align: center;
+}
+.status-big { font-family: var(--display); font-weight: 800; line-height: 1; font-size: 30px; font-variant-numeric: tabular-nums; }
+.stage[data-mode="count"] .status-big { font-size: clamp(80px, 11vw, 130px); }
+.stage[data-mode="play"] .status-big { font-size: clamp(48px, 6vw, 72px); color: var(--ok); }
+.stage[data-mode="answer"] .status-big { font-size: clamp(64px, 8vw, 100px); }
+.status-big.tick { animation: tick .28s ease-out; }
+@keyframes tick { from { transform: scale(1.25); opacity: .6; } to { transform: scale(1); opacity: 1; } }
+.status-sub { color: var(--muted); font-size: 15px; max-width: 40ch; }
+.dots { display: flex; gap: 10px; min-height: 16px; }
+.dots span { width: 14px; height: 14px; border-radius: 50%; background: var(--line); transition: background .05s, transform .05s; }
+.dots span.acc { outline: 2px solid var(--line); outline-offset: 2px; }
+.dots span.on { background: var(--fg); transform: scale(1.25); }
+.controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* ---------- settings dialog ---------- */
+dialog {
+  border: 1px solid var(--line); border-radius: 18px; padding: 0; background: var(--surface); color: var(--fg);
+  width: min(760px, calc(100% - 32px)); max-height: calc(100% - 40px);
+}
+dialog::backdrop { background: rgba(10,14,22,.5); }
+dialog form { display: flex; flex-direction: column; gap: 18px; padding: 20px; }
+dialog header { display: flex; justify-content: space-between; align-items: center; }
+dialog h2 { margin: 0; font-size: 20px; font-weight: 900; }
+.icon-btn { border: 0; background: transparent; font-size: 20px; cursor: pointer; padding: 4px 8px; border-radius: 8px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field.row { flex-direction: row; flex-wrap: wrap; gap: 10px 24px; }
+.flabel { font-weight: 700; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+.flabel output { font-family: var(--display); font-weight: 800; color: var(--b); font-variant-numeric: tabular-nums; }
+.hint { font-weight: 400; color: var(--muted); font-size: 13px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.seg span {
+  display: inline-block; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+  font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; min-width: 48px; text-align: center;
+}
+.seg input:checked + span { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.seg input:focus-visible + span { outline: 3px solid var(--b); outline-offset: 2px; }
+input[type="range"] { width: 100%; accent-color: var(--b); }
+.switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--b); }
+.pat-tools { display: flex; gap: 6px; }
+.pat-tools button { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.pats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pat {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  border: 1.5px solid var(--line); border-radius: 12px; padding: 6px 6px 8px; cursor: pointer; background: var(--bg);
+}
+.pat input { position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; accent-color: var(--b); }
+.pat .pic { background: var(--paper); color: var(--ink); border-radius: 8px; width: 100%; display: flex; justify-content: center; padding: 2px 0; }
+.pat svg { height: 58px; width: auto; max-width: 100%; }
+.pat svg .hollow { fill: var(--paper); }
+.pat svg .tup { font: italic 700 14px Georgia, serif; text-anchor: middle; fill: currentColor; }
+.pat .pname { font-size: 13px; font-weight: 500; }
+.pat .pcount { font-size: 11px; color: var(--muted); }
+.pat:has(input:checked) { border-color: var(--b); background: var(--b-soft); }
+dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
+.help { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 0; }
+
+@media (max-width: 900px) {
+  .arena { grid-template-columns: 1fr 1fr; grid-template-areas: "c c" "a b"; }
+  .pad { min-height: 150px; }
+}
+@media (max-width: 480px) {
+  .brand p { display: none; }
+  .team { padding: 10px; }
+  .team-name { font-size: 18px; }
+  .score { font-size: 54px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <h1><span class="ta">節奏</span><span class="x">×</span><span class="tb">對決</span></h1>
+      <p>聽完預備拍一起拍，按對音符數就得分</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnSettings" type="button">出題設定</button>
+      <button class="btn" id="btnFull" type="button">全螢幕</button>
+      <button class="btn" id="btnReset" type="button">分數歸零</button>
+    </div>
+  </div>
+
+  <main class="arena">
+    <section class="team" data-team="A" id="teamA">
+      <input class="team-name" id="nameA" maxlength="10" aria-label="左隊隊名">
+      <div class="score-wrap">
+        <button class="adj" data-team="A" data-adj="-1" type="button" aria-label="左隊扣一分">−</button>
+        <div class="score" id="scoreA">0</div>
+        <button class="adj" data-team="A" data-adj="1" type="button" aria-label="左隊加一分">+</button>
+      </div>
+      <div class="score-label">分</div>
+      <div class="result wait" id="resA"><b>等待作答</b></div>
+      <button class="pad" id="padA" type="button" aria-label="左隊拍打">
+        <span class="pad-word">TAP</span>
+        <span class="pad-live" id="liveA"></span>
+        <span class="pad-key">點這裡或按 F 鍵</span>
+      </button>
+      <div class="early" id="earlyA"></div>
+    </section>
+
+    <section class="center">
+      <div class="sheet">
+        <div class="sheet-head">
+          <span class="qno" id="qno">第 1 題</span>
+          <div class="chips" id="chips"></div>
+        </div>
+        <svg id="scoreSvg" role="img" aria-label="節奏題目"></svg>
+        <div class="legend" id="legend" hidden>
+          <span><i style="background:var(--a)"></i><span id="legA">左隊</span>按下的位置（上）</span>
+          <span><i style="background:var(--b)"></i><span id="legB">右隊</span>按下的位置（下）</span>
+        </div>
+      </div>
+      <div class="stage" id="stage" data-mode="idle">
+        <div class="dots" id="dots"></div>
+        <div class="status-big" id="statusBig">準備好了嗎？</div>
+        <div class="status-sub" id="statusSub">按「開始」後會先響一小節預備拍，接著兩隊一起把題目拍出來。</div>
+        <div class="controls">
+          <button class="btn primary big" id="btnStart" type="button">開始 <kbd>空白鍵</kbd></button>
+          <button class="btn big warn" id="btnStop" type="button" hidden>停止</button>
+          <button class="btn" id="btnNew" type="button">新題目 <kbd>N</kbd></button>
+          <button class="btn" id="btnDemo" type="button">聽正確節奏</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="team" data-team="B" id="teamB">
+      <input class="team-name" id="nameB" maxlength="10" aria-label="右隊隊名">
+      <div class="score-wrap">
+        <button class="adj" data-team="B" data-adj="-1" type="button" aria-label="右隊扣一分">−</button>
+        <div class="score" id="scoreB">0</div>
+        <button class="adj" data-team="B" data-adj="1" type="button" aria-label="右隊加一分">+</button>
+      </div>
+      <div class="score-label">分</div>
+      <div class="result wait" id="resB"><b>等待作答</b></div>
+      <button class="pad" id="padB" type="button" aria-label="右隊拍打">
+        <span class="pad-word">TAP</span>
+        <span class="pad-live" id="liveB"></span>
+        <span class="pad-key">點這裡或按 J 鍵</span>
+      </button>
+      <div class="early" id="earlyB"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <header>
+      <h2>出題設定</h2>
+      <button class="icon-btn" value="close" aria-label="關閉">✕</button>
+    </header>
+    <div class="field"><div class="flabel">拍號</div><div class="seg" id="segMeter"></div></div>
+    <div class="field"><div class="flabel">小節數</div><div class="seg" id="segBars"></div></div>
+    <div class="field">
+      <label class="flabel" for="bpm">速度 <output id="bpmOut"></output><span class="hint" id="bpmHint"></span></label>
+      <input type="range" id="bpm" min="40" max="180" step="2">
+    </div>
+    <div class="field"><div class="flabel">預備拍</div><div class="seg" id="segCount"></div></div>
+    <div class="field"><div class="flabel">答對得分</div><div class="seg" id="segPts"></div></div>
+    <div class="field row">
+      <label class="switch"><input type="checkbox" id="optMetro"> 作答時繼續播放節拍器</label>
+      <label class="switch"><input type="checkbox" id="optLive"> 作答時顯示各隊按了幾下</label>
+    </div>
+    <div class="field">
+      <div class="flabel">題目包含的節奏型 <span class="hint" id="famHint"></span></div>
+      <div class="pat-tools">
+        <button type="button" id="patAll">全選</button>
+        <button type="button" id="patBasic">只留基本</button>
+      </div>
+      <div class="pats" id="patGrid"></div>
+    </div>
+    <p class="help">判分規則：作答時間內按下的次數等於題目的音符數（休止符不算）就算答對，兩隊可以同時得分。節奏稍微不準沒關係。預備拍期間太早按下的不會計入。</p>
+    <footer><button class="btn primary" value="apply">完成，出新題目</button></footer>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  "use strict";
+  const NS = "http://www.w3.org/2000/svg";
+  const TPQ = 12; // ticks per quarter note
+  const PPT = 6.5; // px per tick in the score
+
+  const METERS = {
+    "2/4": { num: 2, den: 4, bar: 24, click: 12, fam: "simple", acc: [0] },
+    "3/4": { num: 3, den: 4, bar: 36, click: 12, fam: "simple", acc: [0] },
+    "4/4": { num: 4, den: 4, bar: 48, click: 12, fam: "simple", acc: [0] },
+    "3/8": { num: 3, den: 8, bar: 18, click: 6, fam: "compound", acc: [0] },
+    "6/8": { num: 6, den: 8, bar: 36, click: 6, fam: "compound", acc: [0, 18] },
+  };
+
+  // notes: [ticks, isRest]
+  const PATTERNS = [
+    { id: "q",   fam: "simple", name: "四分音符", notes: [[12]] },
+    { id: "qr",  fam: "simple", name: "四分休止符", notes: [[12, 1]] },
+    { id: "e2",  fam: "simple", name: "兩個八分音符", notes: [[6], [6]] },
+    { id: "s4",  fam: "simple", name: "四個十六分音符", notes: [[3], [3], [3], [3]] },
+    { id: "h",   fam: "simple", name: "二分音符", notes: [[24]] },
+    { id: "es",  fam: "simple", name: "前八後十六", notes: [[6], [3], [3]] },
+    { id: "se",  fam: "simple", name: "前十六後八", notes: [[3], [3], [6]] },
+    { id: "des", fam: "simple", name: "附點八分＋十六分", notes: [[9], [3]] },
+    { id: "ses", fam: "simple", name: "小切分", notes: [[3], [6], [3]] },
+    { id: "trip",fam: "simple", name: "八分音符三連音", notes: [[4], [4], [4]], tuplet: true },
+    { id: "ere", fam: "simple", name: "八分休止＋八分", notes: [[6, 1], [6]] },
+    { id: "dqe", fam: "simple", name: "附點四分＋八分", notes: [[18], [6]] },
+    { id: "syn", fam: "simple", name: "切分音", notes: [[6], [12], [6]] },
+    { id: "hd",  fam: "simple", name: "附點二分音符", notes: [[36]] },
+    { id: "w",   fam: "simple", name: "全音符", notes: [[48]] },
+
+    { id: "cq",   fam: "compound", name: "附點四分音符", notes: [[18]] },
+    { id: "c3",   fam: "compound", name: "三個八分音符", notes: [[6], [6], [6]] },
+    { id: "cqe",  fam: "compound", name: "四分＋八分", notes: [[12], [6]] },
+    { id: "cr",   fam: "compound", name: "附點四分休止符", notes: [[18, 1]] },
+    { id: "ceq",  fam: "compound", name: "八分＋四分", notes: [[6], [12]] },
+    { id: "cdse", fam: "compound", name: "附點八分＋十六＋八分", notes: [[9], [3], [6]] },
+    { id: "cees", fam: "compound", name: "八分＋兩個十六＋八分", notes: [[6], [3], [3], [6]] },
+    { id: "c6",   fam: "compound", name: "六個十六分音符", notes: [[3], [3], [3], [3], [3], [3]] },
+    { id: "cree", fam: "compound", name: "八分休止＋兩個八分", notes: [[6, 1], [6], [6]] },
+    { id: "chd",  fam: "compound", name: "附點二分音符（6/8）", notes: [[36]] },
+  ];
+  PATTERNS.forEach(p => {
+    p.len = p.notes.reduce((s, n) => s + n[0], 0);
+    p.count = p.notes.filter(n => !n[1]).length;
+  });
+  const PAT = Object.fromEntries(PATTERNS.map(p => [p.id, p]));
+  const BASIC = { simple: ["q", "qr", "e2", "s4", "h"], compound: ["cq", "c3", "cqe", "cr"] };
+  const FALLBACK = { simple: "q", compound: "cq" };
+
+  // ---------- state ----------
+  const S = {
+    settings: { meter: "4/4", bars: 2, bpm: 80, countIn: 1, pts: 1, metro: true, live: false,
+      pats: { simple: BASIC.simple.slice(), compound: BASIC.compound.slice() } },
+    scores: { A: 0, B: 0 },
+    names: { A: "紅隊", B: "藍隊" },
+    qno: 0,
+    question: null,
+    layout: null,
+    phase: "idle", // idle | run | judged
+    run: null,
+    lastTaps: null,
+  };
+  const KEY = "rhythm-duel-v1";
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved) {
+      if (saved.settings) Object.assign(S.settings, saved.settings);
+      if (saved.scores) Object.assign(S.scores, saved.scores);
+      if (saved.names) Object.assign(S.names, saved.names);
+      if (!METERS[S.settings.meter]) S.settings.meter = "4/4";
+    }
+  } catch (e) {}
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ settings: S.settings, scores: S.scores, names: S.names })); } catch (e) {}
+  }
+
+  const $ = id => document.getElementById(id);
+
+  // ---------- SVG notation ----------
+  function el(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function glyph(d, tuplet) {
+    if (tuplet) return { fill: true, stem: true, flags: 1 };
+    switch (d) {
+      case 48: return { whole: true };
+      case 36: return { fill: false, stem: true, flags: 0, dot: true };
+      case 24: return { fill: false, stem: true, flags: 0 };
+      case 18: return { fill: true, stem: true, flags: 0, dot: true };
+      case 12: return { fill: true, stem: true, flags: 0 };
+      case 9:  return { fill: true, stem: true, flags: 1, dot: true };
+      case 6:  return { fill: true, stem: true, flags: 1 };
+      case 3:  return { fill: true, stem: true, flags: 2 };
+      default: return { fill: true, stem: true, flags: 0 };
+    }
+  }
+  // Engraving glyphs from the Noto Music font (Unicode Musical Symbols block).
+  const GL = {
+    black: "\u{1D158}", hollow: "\u{1D157}", whole: "\u{1D15D}",
+    rW: "\u{1D13B}", rH: "\u{1D13C}", rQ: "\u{1D13D}", r8: "\u{1D13E}",
+  };
+  let musFont = false; // true once Noto Music is loaded; until then shapes are drawn by hand
+  const inkCache = {};
+  function inkBox(ch) {
+    if (inkCache[ch]) return inkCache[ch];
+    const c = inkBox.ctx || (inkBox.ctx = document.createElement("canvas").getContext("2d"));
+    c.font = '100px "Noto Music"';
+    const m = c.measureText(ch);
+    return (inkCache[ch] = { l: -m.actualBoundingBoxLeft, r: m.actualBoundingBoxRight, t: -m.actualBoundingBoxAscent, b: m.actualBoundingBoxDescent });
+  }
+  // Places a glyph so its inked area has width w (or height h), centred on cx, aligned to cy.
+  function glyphFit(g, ch, cx, cy, size, align) {
+    const b = inkBox(ch);
+    const s = size.w ? size.w / (b.r - b.l) : size.h / (b.b - b.t);
+    const x = cx - (b.l + b.r) / 2 * s;
+    const y = align === "bottom" ? cy - b.b * s : align === "top" ? cy - b.t * s : cy - (b.t + b.b) / 2 * s;
+    const t = el("text", { x, y, "font-size": (100 * s).toFixed(2), class: "mus" }, g);
+    t.textContent = ch;
+  }
+  function drawRest(g, cx, ly, d) {
+    if (musFont) {
+      if (d === 12 || d === 18) glyphFit(g, GL.rQ, cx, ly, { h: 30 });
+      else if (d === 6) glyphFit(g, GL.r8, cx, ly, { h: 19 });
+      // These two glyphs carry their own short ledger line, which lands on the staff line
+      else if (d === 24 || d === 36) glyphFit(g, GL.rH, cx, ly + 0.7, { w: 32 }, "bottom");
+      else if (d === 48) glyphFit(g, GL.rW, cx, ly - 0.7, { w: 32 }, "top");
+      if (d === 18 || d === 36) el("circle", { cx: cx + 12, cy: ly - 3, r: 2.4, fill: "currentColor" }, g);
+      return;
+    }
+    const st = { fill: "none", stroke: "currentColor", "stroke-linecap": "round", "stroke-linejoin": "round" };
+    if (d === 12 || d === 18) {
+      el("path", Object.assign({ d: `M${cx - 3} ${ly - 15} L${cx + 4} ${ly - 7} L${cx - 2} ${ly} L${cx + 4} ${ly + 7} Q${cx - 4} ${ly + 3} ${cx} ${ly + 13}`, "stroke-width": 3.2 }, st), g);
+      if (d === 18) el("circle", { cx: cx + 11, cy: ly - 3, r: 2.4, fill: "currentColor" }, g);
+    } else if (d === 6) {
+      el("circle", { cx: cx - 3, cy: ly - 7, r: 3.2, fill: "currentColor" }, g);
+      el("path", Object.assign({ d: `M${cx - 3} ${ly - 5} Q${cx + 1} ${ly - 3} ${cx + 5} ${ly - 9} L${cx} ${ly + 10}`, "stroke-width": 2 }, st), g);
+    } else if (d === 24 || d === 36) {
+      el("rect", { x: cx - 7, y: ly - 6, width: 14, height: 6, fill: "currentColor" }, g);
+      if (d === 36) el("circle", { cx: cx + 12, cy: ly - 3, r: 2.4, fill: "currentColor" }, g);
+    } else if (d === 48) {
+      el("rect", { x: cx - 7, y: ly, width: 14, height: 6, fill: "currentColor" }, g);
+    }
+  }
+  // Draws one rhythm pattern starting at x0 on a single-line staff at ly.
+  function drawPattern(g, pat, x0, ppt, ly) {
+    const top = ly - 40;
+    let t = 0;
+    const items = pat.notes.map(([d, r]) => {
+      const it = { x: x0 + t * ppt, d, rest: !!r };
+      t += d;
+      it.cx = it.x + 8;
+      it.sx = it.cx + 6.2;
+      Object.assign(it, glyph(d, pat.tuplet));
+      return it;
+    });
+    const groups = [];
+    let cur = [];
+    items.forEach(it => {
+      if (!it.rest && it.flags > 0) cur.push(it);
+      else { if (cur.length) groups.push(cur); cur = []; }
+    });
+    if (cur.length) groups.push(cur);
+    const beamed = new Set();
+    groups.filter(gr => gr.length > 1).forEach(gr => gr.forEach(it => beamed.add(it)));
+
+    items.forEach(it => {
+      if (it.rest) { drawRest(g, it.cx, ly, it.d); return; }
+      if (it.whole) {
+        if (musFont) glyphFit(g, GL.whole, it.cx, ly, { w: 19 });
+        else el("ellipse", { cx: it.cx, cy: ly, rx: 8.6, ry: 5.6, fill: "none", stroke: "currentColor", "stroke-width": 2.6 }, g);
+        return;
+      }
+      if (musFont) {
+        glyphFit(g, it.fill ? GL.black : GL.hollow, it.cx, ly, { w: 14.4 });
+      } else {
+        const hd = el("ellipse", { cx: it.cx, cy: ly, rx: 7, ry: 5, transform: `rotate(-22 ${it.cx} ${ly})` }, g);
+        if (it.fill) hd.setAttribute("fill", "currentColor");
+        else { hd.setAttribute("class", "hollow"); hd.setAttribute("stroke", "currentColor"); hd.setAttribute("stroke-width", "2"); }
+      }
+      if (it.stem) el("line", { x1: it.sx, y1: ly - 1.5, x2: it.sx, y2: top, stroke: "currentColor", "stroke-width": 1.6 }, g);
+      if (it.dot) el("circle", { cx: it.cx + 13, cy: ly - 3, r: 2.4, fill: "currentColor" }, g);
+      if (it.flags && !beamed.has(it)) {
+        for (let f = 0; f < it.flags; f++) {
+          const y = top + f * 8, s = it.sx;
+          el("path", { d: `M${s} ${y} C${s + 1} ${y + 8} ${s + 14} ${y + 11} ${s + 10.5} ${y + 27} C${s + 10.5} ${y + 16} ${s + 4} ${y + 13.5} ${s} ${y + 12} Z`, fill: "currentColor", stroke: "currentColor", "stroke-width": 1, "stroke-linejoin": "round" }, g);
+        }
+      }
+    });
+    groups.filter(gr => gr.length > 1).forEach(gr => {
+      const beam = (x1, x2, y) => el("polygon", { points: `${x1},${y} ${x2},${y} ${x2},${y + 5.5} ${x1},${y + 5.5}`, fill: "currentColor" }, g);
+      beam(gr[0].sx - 0.9, gr[gr.length - 1].sx + 0.9, top);
+      gr.forEach((it, i) => {
+        if (it.flags < 2) return;
+        const prev = i > 0 && gr[i - 1].flags >= 2;
+        const next = i < gr.length - 1 && gr[i + 1].flags >= 2;
+        if (next) beam(it.sx - 0.9, gr[i + 1].sx + 0.9, top + 8.5);
+        else if (!prev) {
+          if (i === 0) beam(it.sx - 0.9, it.sx + 10, top + 8.5);
+          else beam(it.sx - 10, it.sx + 0.9, top + 8.5);
+        }
+      });
+      if (pat.tuplet) {
+        const t3 = el("text", { x: (gr[0].sx + gr[gr.length - 1].sx) / 2, y: top - 7, class: "tup" }, g);
+        t3.textContent = "3";
+      }
+    });
+  }
+
+  // ---------- question ----------
+  function enabledPatterns() {
+    const m = METERS[S.settings.meter];
+    const sel = S.settings.pats[m.fam].map(id => PAT[id]).filter(Boolean);
+    return sel.length ? sel : [PAT[FALLBACK[m.fam]]];
+  }
+  function generate() {
+    const m = METERS[S.settings.meter];
+    const sel = enabledPatterns();
+    const prevSig = S.question ? S.question.sig : "";
+    let q;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const bars = [];
+      for (let b = 0; b < S.settings.bars; b++) {
+        let pos = 0; const arr = [];
+        while (pos < m.bar) {
+          const rem = m.bar - pos;
+          let c = sel.filter(p => p.len <= rem);
+          if (!c.length) c = [PAT[FALLBACK[m.fam]]];
+          const p = c[Math.floor(Math.random() * c.length)];
+          arr.push({ id: p.id, start: pos });
+          pos += p.len;
+        }
+        bars.push(arr);
+      }
+      const notes = [];
+      bars.forEach((arr, bi) => arr.forEach(pl => {
+        let t = bi * m.bar + pl.start;
+        PAT[pl.id].notes.forEach(([d, r]) => { notes.push({ tick: t, d, rest: !!r }); t += d; });
+      }));
+      const count = notes.filter(n => !n.rest).length;
+      const sig = S.settings.meter + "|" + bars.map(a => a.map(p => p.id).join(",")).join("/");
+      q = { meter: S.settings.meter, bars, notes, count, sig };
+      if (count > 0 && (sig !== prevSig || attempt > 30)) break;
+    }
+    S.question = q;
+    S.qno += 1;
+  }
+
+  function renderScore() {
+    const svg = $("scoreSvg");
+    const q = S.question, m = METERS[q.meter];
+    const padL = 18, padR = 16, lead = 48;
+    const barW = m.bar * PPT + padL + padR;
+    const n = q.bars.length;
+    let per = Math.max(1, Math.floor((780 - lead) / barW));
+    per = Math.min(per, n);
+    const rows = Math.ceil(n / per);
+    per = Math.ceil(n / rows);
+    const rowH = 146;
+    const W = lead + per * barW + 10, H = rows * rowH + 4;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.innerHTML = "";
+    const g = el("g", {}, svg);
+    const L = { bars: [], rows: [], m, padL, barW, rowH };
+    for (let r = 0; r < rows; r++) {
+      const top = r * rowH + 2, ly = top + 82;
+      const inRow = Math.min(per, n - r * per);
+      L.rows.push({ top, ly });
+      el("line", { x1: 4, y1: ly, x2: lead + inRow * barW, y2: ly, stroke: "currentColor", "stroke-width": 1.4 }, g);
+      if (r === 0) {
+        const tn = el("text", { x: 24, y: ly - 4, class: "tsig" }, g); tn.textContent = m.num;
+        const td = el("text", { x: 24, y: ly + 21, class: "tsig" }, g); td.textContent = m.den;
+      }
+    }
+    q.bars.forEach((arr, i) => {
+      const r = Math.floor(i / per), c = i % per;
+      const bx = lead + c * barW, ly = L.rows[r].ly;
+      L.bars.push({ x: bx, row: r });
+      arr.forEach(pl => drawPattern(g, PAT[pl.id], bx + padL + pl.start * PPT, PPT, ly));
+      const clicks = m.bar / m.click;
+      for (let k = 0; k < clicks; k++) {
+        const tk = k * m.click;
+        const t = el("text", { x: bx + padL + tk * PPT + 8, y: ly + 32, class: "beatnum" + (m.acc.includes(tk) ? " acc" : "") }, g);
+        t.textContent = k + 1;
+      }
+      const ex = bx + barW;
+      if (i === n - 1) {
+        el("line", { x1: ex - 6, y1: ly - 18, x2: ex - 6, y2: ly + 18, stroke: "currentColor", "stroke-width": 1.4 }, g);
+        el("line", { x1: ex - 1, y1: ly - 18, x2: ex - 1, y2: ly + 18, stroke: "currentColor", "stroke-width": 4 }, g);
+      } else {
+        el("line", { x1: ex, y1: ly - 18, x2: ex, y2: ly + 18, stroke: "currentColor", "stroke-width": 1.4 }, g);
+      }
+    });
+    L.taps = el("g", {}, svg);
+    L.ph = el("g", { class: "ph", visibility: "hidden" }, svg);
+    L.phDot = el("circle", { cx: 0, cy: 0, r: 6 }, L.ph);
+    L.phBeat = null;
+    S.layout = L;
+    $("legend").hidden = true;
+    renderMeta();
+  }
+  function tickPos(tick) {
+    const L = S.layout, m = L.m, n = L.bars.length;
+    const total = n * m.bar;
+    const t = Math.max(-m.click * 0.5, Math.min(total + m.click * 0.75, tick));
+    let bi = Math.floor(t / m.bar);
+    bi = Math.max(0, Math.min(n - 1, bi));
+    const within = t - bi * m.bar;
+    const b = L.bars[bi];
+    return { x: b.x + L.padL + within * PPT + 8, row: L.rows[b.row] };
+  }
+  function showPlayhead(tick) {
+    const L = S.layout;
+    if (tick == null) { L.ph.setAttribute("visibility", "hidden"); L.phBeat = null; return; }
+    // Snap to the current beat so the dot hops once per click
+    const beat = Math.floor(tick / L.m.click);
+    if (beat === L.phBeat) return;
+    const first = L.phBeat == null;
+    L.phBeat = beat;
+    const p = tickPos(beat * L.m.click);
+    if (first) { L.ph.style.transition = "none"; void L.ph.getBoundingClientRect(); }
+    L.ph.style.transform = `translate(${p.x}px, ${p.row.top + 24}px)`;
+    if (first) requestAnimationFrame(() => { L.ph.style.transition = ""; });
+    L.phDot.classList.remove("beat"); void L.phDot.getBoundingClientRect(); L.phDot.classList.add("beat");
+    L.ph.setAttribute("visibility", "visible");
+  }
+  function renderTaps(taps) {
+    const L = S.layout;
+    L.taps.innerHTML = "";
+    if (!taps) { $("legend").hidden = true; return; }
+    ["A", "B"].forEach(team => {
+      taps[team].forEach(tk => {
+        const p = tickPos(tk);
+        const y = team === "A" ? p.row.top + 12 : p.row.top + 134;
+        const d = team === "A"
+          ? `M${p.x - 5} ${y - 5} L${p.x + 5} ${y - 5} L${p.x} ${y + 4} Z`
+          : `M${p.x - 5} ${y + 5} L${p.x + 5} ${y + 5} L${p.x} ${y - 4} Z`;
+        el("path", { d, class: team === "A" ? "tapA" : "tapB" }, L.taps);
+      });
+    });
+    $("legA").textContent = S.names.A; $("legB").textContent = S.names.B;
+    $("legend").hidden = false;
+  }
+  function renderMeta() {
+    const s = S.settings, m = METERS[S.question.meter];
+    $("qno").textContent = `第 ${S.qno} 題`;
+    const unit = m.den === 4 ? "♩" : "♪";
+    $("chips").innerHTML = [
+      `${S.question.meter} 拍`, `${S.question.bars.length} 小節`, `${unit} = ${s.bpm}`, `預備 ${s.countIn} 小節`
+    ].map(t => `<span class="chip">${t}</span>`).join("");
+  }
+
+  // ---------- audio ----------
+  let actx = null, master = null;
+  function ensureAudio() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      actx = new AC();
+      master = actx.createGain();
+      master.gain.value = 0.8;
+      master.connect(actx.destination);
+    }
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  function tone(time, freq, dur, vol, type, list) {
+    const o = actx.createOscillator(), gn = actx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, time);
+    gn.gain.setValueAtTime(0.0001, time);
+    gn.gain.exponentialRampToValueAtTime(vol, time + 0.004);
+    gn.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    o.connect(gn); gn.connect(master);
+    o.start(time); o.stop(time + dur + 0.02);
+    if (list) list.push(o);
+  }
+  function click(time, level, list, soft) {
+    const f = level === 2 ? 1760 : level === 1 ? 1320 : 1000;
+    tone(time, f, 0.05, soft ? 0.18 : 0.42, "sine", list);
+  }
+  function tapSound(team) {
+    if (!ensureAudio()) return;
+    const t = actx.currentTime;
+    if (team === "A") { tone(t, 1175, 0.08, 0.5, "triangle"); tone(t, 2350, 0.03, 0.12, "sine"); }
+    else { tone(t, 698, 0.09, 0.55, "triangle"); tone(t, 1396, 0.03, 0.12, "sine"); }
+  }
+
+  // ---------- UI helpers ----------
+  const stage = $("stage"), sBig = $("statusBig"), sSub = $("statusSub"), dots = $("dots");
+  let lastBig = null;
+  function setStatus(mode, big, sub, animate) {
+    stage.dataset.mode = mode;
+    if (big !== lastBig) {
+      sBig.textContent = big; lastBig = big;
+      if (animate) { sBig.classList.remove("tick"); void sBig.offsetWidth; sBig.classList.add("tick"); }
+    }
+    if (sub != null && sSub.textContent !== sub) sSub.textContent = sub;
+  }
+  function buildDots() {
+    const m = METERS[S.question.meter];
+    const n = m.bar / m.click;
+    dots.innerHTML = "";
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement("span");
+      if (m.acc.includes(i * m.click)) d.className = "acc";
+      dots.appendChild(d);
+    }
+  }
+  let lastDot = -1;
+  function setDot(i) {
+    if (i === lastDot) return;
+    lastDot = i;
+    [...dots.children].forEach((d, k) => d.classList.toggle("on", k === i));
+  }
+  function setRunning(on) {
+    $("btnStart").hidden = on;
+    $("btnStop").hidden = !on;
+    $("btnDemo").disabled = on;
+  }
+  function renderScores(popTeam) {
+    ["A", "B"].forEach(t => {
+      $("score" + t).textContent = S.scores[t];
+      if (popTeam && popTeam.includes(t)) {
+        const e = $("score" + t); e.classList.remove("pop"); void e.offsetWidth; e.classList.add("pop");
+      }
+    });
+  }
+  function setResult(team, cls, title, detail) {
+    const r = $("res" + team);
+    r.className = "result " + cls;
+    r.innerHTML = "";
+    const b = document.createElement("b"); b.textContent = title; r.appendChild(b);
+    if (detail) { const s = document.createElement("span"); s.textContent = detail; r.appendChild(s); }
+  }
+  function clearResults() {
+    setResult("A", "wait", "等待作答"); setResult("B", "wait", "等待作答");
+    $("liveA").textContent = ""; $("liveB").textContent = "";
+    $("earlyA").textContent = ""; $("earlyB").textContent = "";
+  }
+  function idleStatus() {
+    lastDot = -1; setDot(-1);
+    setStatus("idle", "準備好了嗎？", `按「開始」後會先響 ${S.settings.countIn} 小節預備拍，接著兩隊一起把題目拍出來。`);
+  }
+
+  // ---------- run (answer or demo) ----------
+  async function startRun(demo) {
+    if (S.run) return;
+    if (!ensureAudio()) { setStatus("idle", "無法播放聲音", "這個瀏覽器不支援網頁音訊。"); return; }
+    try { await actx.resume(); } catch (e) {}
+    const q = S.question, m = METERS[q.meter], s = S.settings;
+    const spc = 60 / s.bpm;            // seconds per click
+    const spt = spc / m.click;         // seconds per tick
+    const clicksPerBar = m.bar / m.click;
+    const t0 = actx.currentTime + 0.15;
+    const countClicks = clicksPerBar * s.countIn;
+    const start = t0 + countClicks * spc;
+    const total = m.bar * q.bars.length;
+    const end = start + total * spt;
+    const R = {
+      demo, t0, spc, spt, start, end, total, clicksPerBar,
+      judgeAt: end + spc * 0.8,
+      nodes: [], taps: { A: [], B: [] }, early: { A: 0, B: 0 },
+      prevPhase: S.phase,
+    };
+    const lvl = tk => tk === 0 ? 2 : (m.acc.includes(tk) ? 1 : 0);
+    for (let i = 0; i < countClicks; i++) click(t0 + i * spc, lvl((i % clicksPerBar) * m.click), R.nodes);
+    if (demo || s.metro) {
+      for (let i = 0; i < clicksPerBar * q.bars.length; i++) click(start + i * spc, lvl((i % clicksPerBar) * m.click), R.nodes, true);
+    }
+    if (demo) {
+      q.notes.forEach(nt => { if (!nt.rest) { const t = start + nt.tick * spt; tone(t, 523, 0.16, 0.5, "triangle", R.nodes); tone(t, 1046, 0.05, 0.15, "sine", R.nodes); } });
+    }
+    S.run = R;
+    if (!demo) { S.phase = "run"; clearResults(); renderTaps(null); }
+    setRunning(true);
+    buildDots();
+    lastBig = null; lastDot = -1;
+    R.raf = requestAnimationFrame(loop);
+  }
+  function loop() {
+    const R = S.run; if (!R) return;
+    const now = actx.currentTime;
+    const m = METERS[S.question.meter];
+    if (now < R.t0) {
+      setStatus("count", "", R.demo ? "示範：先聽預備拍" : "預備…", false);
+    } else if (now < R.start) {
+      const idx = Math.floor((now - R.t0) / R.spc);
+      const beat = idx % R.clicksPerBar;
+      const remaining = Math.floor((R.start - now) / R.spc / R.clicksPerBar);
+      setStatus("count", String(beat + 1), R.demo ? "示範：預備拍" : (remaining > 0 ? "預備拍（還有一小節）" : "預備拍，準備開始！"), true);
+      setDot(beat);
+    } else if (now < R.end) {
+      const tick = (now - R.start) / R.spt;
+      showPlayhead(tick);
+      setDot(Math.floor(tick / m.click) % R.clicksPerBar);
+      setStatus("play", R.demo ? "示範中" : "拍！", R.demo ? "這就是正確的節奏" : "兩隊一起把題目拍出來", false);
+    } else {
+      showPlayhead(null);
+      setDot(-1);
+      if (now >= R.judgeAt) { finishRun(); return; }
+    }
+    R.raf = requestAnimationFrame(loop);
+  }
+  function stopRun() {
+    const R = S.run; if (!R) return;
+    cancelAnimationFrame(R.raf);
+    R.nodes.forEach(o => { try { o.stop(); } catch (e) {} });
+    S.run = null;
+    showPlayhead(null);
+    setRunning(false);
+    if (!R.demo) { S.phase = "idle"; clearResults(); }
+    idleStatus();
+  }
+  function finishRun() {
+    const R = S.run;
+    S.run = null;
+    setRunning(false);
+    showPlayhead(null);
+    setDot(-1);
+    if (R.demo) {
+      if (S.phase === "judged" && S.lastTaps) {
+        setStatus("answer", String(S.question.count), `正確答案：共 ${S.question.count} 個音（休止符不算）`);
+      } else idleStatus();
+      return;
+    }
+    judge(R);
+  }
+  function judge(R) {
+    const q = S.question;
+    const expect = q.notes.filter(n => !n.rest).map(n => n.tick);
+    const winners = [];
+    ["A", "B"].forEach(team => {
+      const taps = R.taps[team].slice().sort((a, b) => a - b);
+      const n = taps.length;
+      if (n === q.count) {
+        S.scores[team] += S.settings.pts;
+        winners.push(team);
+        const avgMs = taps.reduce((s, tk, i) => s + Math.abs(tk - expect[i]), 0) / n * R.spt * 1000;
+        const feel = avgMs < 70 ? "節奏超準" : avgMs < 150 ? "節奏很穩" : avgMs < 260 ? "節奏有點歪，但數量對了" : "數量對了，節奏再穩一點";
+        setResult(team, "ok", `答對！+${S.settings.pts}`, `按了 ${n} 下 · ${feel}`);
+      } else if (n === 0) {
+        setResult(team, "bad", "沒有作答", `正確是 ${q.count} 下`);
+      } else {
+        const diff = n - q.count;
+        setResult(team, "bad", "差一點", `按了 ${n} 下（${diff > 0 ? "多" : "少"} ${Math.abs(diff)} 下）`);
+      }
+      $("live" + team).textContent = "";
+    });
+    S.phase = "judged";
+    S.lastTaps = R.taps;
+    renderTaps(R.taps);
+    renderScores(winners);
+    save();
+    const both = winners.length === 2 ? "兩隊都答對！" : winners.length === 1 ? `${S.names[winners[0]]}答對！` : "這題兩隊都沒答對，再試一次？";
+    setStatus("answer", String(q.count), `正確答案：共 ${q.count} 個音。${both}`);
+  }
+
+  // ---------- tapping ----------
+  function tap(team, ev) {
+    tapSound(team);
+    const pad = $("pad" + team);
+    pad.classList.add("hit");
+    setTimeout(() => pad.classList.remove("hit"), 90);
+    if (ev && ev.clientX != null) {
+      const r = pad.getBoundingClientRect();
+      const rp = document.createElement("span");
+      rp.className = "ripple";
+      rp.style.left = (ev.clientX - r.left) + "px";
+      rp.style.top = (ev.clientY - r.top) + "px";
+      pad.appendChild(rp);
+      setTimeout(() => rp.remove(), 480);
+    }
+    const R = S.run;
+    if (!R || R.demo) return;
+    const m = METERS[S.question.meter];
+    const tick = (actx.currentTime - R.start) / R.spt;
+    if (tick < -m.click * 0.5) {
+      R.early[team]++;
+      $("early" + team).textContent = "預備拍還沒結束，這下不算";
+      clearTimeout(R["et" + team]);
+      R["et" + team] = setTimeout(() => { $("early" + team).textContent = ""; }, 1200);
+      return;
+    }
+    R.taps[team].push(tick);
+    if (S.settings.live) $("live" + team).textContent = R.taps[team].length;
+  }
+  ["A", "B"].forEach(team => {
+    const pad = $("pad" + team);
+    pad.addEventListener("pointerdown", e => { e.preventDefault(); tap(team, e); });
+    pad.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") e.preventDefault(); });
+    pad.addEventListener("contextmenu", e => e.preventDefault());
+  });
+
+  document.addEventListener("keydown", e => {
+    if ($("dlg").open) return;
+    if (e.target && e.target.tagName === "INPUT") { if (e.key === "Enter") e.target.blur(); return; }
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "f" || k === "a" || k === "d") { e.preventDefault(); tap("A"); }
+    else if (k === "j" || k === "l" || k === "k") { e.preventDefault(); tap("B"); }
+    else if (k === " ") { e.preventDefault(); if (!S.run) startRun(false); }
+    else if (k === "n") { e.preventDefault(); newQuestion(); }
+    else if (k === "escape" && S.run) { stopRun(); }
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (b && !b.closest("dialog")) b.blur();
+  });
+
+  // ---------- controls ----------
+  function newQuestion() {
+    if (S.run) stopRun();
+    generate();
+    renderScore();
+    S.phase = "idle"; S.lastTaps = null;
+    clearResults();
+    buildDots();
+    idleStatus();
+  }
+  $("btnStart").addEventListener("click", () => startRun(false));
+  $("btnStop").addEventListener("click", stopRun);
+  $("btnNew").addEventListener("click", newQuestion);
+  $("btnDemo").addEventListener("click", () => startRun(true));
+  document.querySelectorAll(".adj").forEach(b => b.addEventListener("click", () => {
+    const t = b.dataset.team;
+    S.scores[t] = Math.max(0, S.scores[t] + Number(b.dataset.adj));
+    renderScores(); save();
+  }));
+  let resetArm = null;
+  $("btnReset").addEventListener("click", () => {
+    const b = $("btnReset");
+    if (!resetArm) {
+      b.textContent = "確定歸零？再按一次"; b.classList.add("warn");
+      resetArm = setTimeout(() => { resetArm = null; b.textContent = "分數歸零"; b.classList.remove("warn"); }, 3000);
+      return;
+    }
+    clearTimeout(resetArm); resetArm = null;
+    b.textContent = "分數歸零"; b.classList.remove("warn");
+    S.scores.A = 0; S.scores.B = 0; S.qno = 0;
+    renderScores(); save(); newQuestion();
+  });
+  $("btnFull").addEventListener("click", () => {
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }
+    } catch (e) {}
+  });
+  ["A", "B"].forEach(t => {
+    const inp = $("name" + t);
+    inp.value = S.names[t];
+    inp.addEventListener("input", () => { S.names[t] = inp.value.trim() || (t === "A" ? "紅隊" : "藍隊"); save(); });
+  });
+
+  // ---------- settings dialog ----------
+  function seg(container, name, options, current, onChange) {
+    container.innerHTML = "";
+    options.forEach(([v, label]) => {
+      const lab = document.createElement("label");
+      const inp = document.createElement("input");
+      inp.type = "radio"; inp.name = name; inp.value = v; inp.id = `${name}-${v}`.replace("/", "-");
+      inp.checked = String(v) === String(current);
+      inp.addEventListener("change", () => onChange(v));
+      const sp = document.createElement("span"); sp.textContent = label;
+      lab.append(inp, sp);
+      container.appendChild(lab);
+    });
+  }
+  function patIcon(p) {
+    const svg = document.createElementNS(NS, "svg");
+    const ppt = 5.5, ly = 54;
+    const w = p.notes.length === 1 ? 44 : p.len * ppt + 26;
+    svg.setAttribute("viewBox", `0 0 ${w} 70`);
+    el("line", { x1: 2, y1: ly, x2: w - 2, y2: ly, stroke: "currentColor", "stroke-width": 1, opacity: 0.35 }, svg);
+    drawPattern(svg, p, p.notes.length === 1 ? 6 : 4, ppt, ly);
+    return svg;
+  }
+  function renderPatGrid() {
+    const fam = METERS[S.settings.meter].fam;
+    $("famHint").textContent = fam === "simple" ? "（單拍子：以四分音符為一拍）" : "（複拍子：以附點四分音符為一拍）";
+    const grid = $("patGrid");
+    grid.innerHTML = "";
+    PATTERNS.filter(p => p.fam === fam).forEach(p => {
+      const lab = document.createElement("label");
+      lab.className = "pat";
+      const inp = document.createElement("input");
+      inp.type = "checkbox"; inp.id = "pat-" + p.id;
+      inp.checked = S.settings.pats[fam].includes(p.id);
+      inp.addEventListener("change", () => {
+        const arr = S.settings.pats[fam];
+        if (inp.checked) { if (!arr.includes(p.id)) arr.push(p.id); }
+        else S.settings.pats[fam] = arr.filter(x => x !== p.id);
+        save();
+      });
+      const pic = document.createElement("div"); pic.className = "pic"; pic.appendChild(patIcon(p));
+      const nm = document.createElement("div"); nm.className = "pname"; nm.textContent = p.name;
+      const ct = document.createElement("div"); ct.className = "pcount";
+      ct.textContent = p.count ? `${p.count} 個音` : "休止，不用按";
+      lab.append(inp, pic, nm, ct);
+      grid.appendChild(lab);
+    });
+  }
+  function updateBpmLabel() {
+    const m = METERS[S.settings.meter];
+    $("bpmOut").textContent = S.settings.bpm;
+    $("bpmHint").textContent = m.den === 4 ? "每分鐘幾個四分音符" : "每分鐘幾個八分音符";
+  }
+  function fillSettings() {
+    const s = S.settings;
+    seg($("segMeter"), "meter", Object.keys(METERS).map(k => [k, k]), s.meter, v => {
+      const oldFam = METERS[s.meter].fam;
+      s.meter = v;
+      if (METERS[v].fam !== oldFam) s.bpm = METERS[v].fam === "compound" ? 120 : 80;
+      $("bpm").value = s.bpm;
+      updateBpmLabel(); renderPatGrid(); save();
+    });
+    seg($("segBars"), "bars", [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], s.bars, v => { s.bars = Number(v); save(); });
+    seg($("segCount"), "countin", [[1, "1 小節"], [2, "2 小節"]], s.countIn, v => { s.countIn = Number(v); save(); });
+    seg($("segPts"), "pts", [[1, "1 分"], [2, "2 分"], [3, "3 分"]], s.pts, v => { s.pts = Number(v); save(); });
+    $("bpm").value = s.bpm;
+    $("optMetro").checked = s.metro;
+    $("optLive").checked = s.live;
+    updateBpmLabel();
+    renderPatGrid();
+  }
+  $("bpm").addEventListener("input", e => { S.settings.bpm = Number(e.target.value); updateBpmLabel(); save(); });
+  $("optMetro").addEventListener("change", e => { S.settings.metro = e.target.checked; save(); });
+  $("optLive").addEventListener("change", e => { S.settings.live = e.target.checked; save(); });
+  $("patAll").addEventListener("click", () => {
+    const fam = METERS[S.settings.meter].fam;
+    S.settings.pats[fam] = PATTERNS.filter(p => p.fam === fam).map(p => p.id);
+    renderPatGrid(); save();
+  });
+  $("patBasic").addEventListener("click", () => {
+    const fam = METERS[S.settings.meter].fam;
+    S.settings.pats[fam] = BASIC[fam].slice();
+    renderPatGrid(); save();
+  });
+  $("btnSettings").addEventListener("click", () => {
+    if (S.run) stopRun();
+    fillSettings();
+    $("dlg").showModal();
+  });
+  $("dlg").addEventListener("close", () => { newQuestion(); });
+
+  // ---------- boot ----------
+  renderScores();
+  generate();
+  renderScore();
+  buildDots();
+  clearResults();
+  idleStatus();
+
+  // Swap in the engraving font once it has loaded (the hand-drawn shapes stay as a fallback).
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('40px "Noto Music"', Object.values(GL).join("")).then(() => {
+      if (!document.fonts.check('40px "Noto Music"', GL.black)) return;
+      musFont = true;
+      if (!S.run && S.phase !== "judged") renderScore();
+      if ($("dlg").open) renderPatGrid();
+    }).catch(() => {});
+  }
+})();
+</script>
+
+</body></html>
